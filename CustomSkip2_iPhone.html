@@ -1,0 +1,408 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Ad Controls (iPhone)</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      background: transparent;
+      font-family: Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .button-container {
+      width: min(100vw, calc(100vh * 3.3), 300px);
+      aspect-ratio: 3.3 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(3px, min(1.8vw, 5vh), 6px);
+      padding: clamp(3px, min(2vw, 5vh), 6px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: clamp(8px, min(4vw, 14vh), 14px);
+      background: rgba(15, 24, 42, 0.76);
+      box-shadow:
+        0 5px 24px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .button-container button {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0 3px;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(2px, min(1.2vw, 3vh), 5px);
+      border: 1px solid #e3e8f0;
+      border-radius: clamp(5px, min(3vw, 10vh), 10px);
+      color: #243247;
+      background: linear-gradient(180deg, #fff 0%, #e8edf5 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.9),
+        0 3px 10px rgba(0,0,0,.18);
+      font-family: inherit;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition:
+        background-color 140ms ease,
+        filter 140ms ease,
+        box-shadow 140ms ease;
+    }
+
+    .button-container button:hover {
+      filter: brightness(.97);
+    }
+
+    .button-container button:active {
+      filter: brightness(.91);
+    }
+
+    .button-container button:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: -5px;
+    }
+
+    .button-container button.selected,
+    .button-container button.selected:hover {
+      color: #fff;
+      border-color: #a4d6ff;
+      background: linear-gradient(180deg, #65b4ff 0%, #2b87ed 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.35),
+        0 3px 12px rgba(20,113,230,.42);
+      filter: none;
+    }
+
+    .arrow,
+    .emoji,
+    .skip-label {
+      display: inline-block;
+      flex: 0 0 auto;
+      line-height: 1;
+    }
+
+    .arrow {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: clamp(9px, min(4.4vw, 16vh), 14px);
+      font-weight: 900;
+      opacity: .93;
+    }
+
+    .emoji {
+      font-size: clamp(11px, min(6vw, 24vh), 20px);
+    }
+
+    .skip-label {
+      font-size: clamp(11px, min(5.4vw, 22vh), 18px);
+      letter-spacing: -.02em;
+    }
+
+    @media (max-width: 220px), (max-height: 66px) {
+      .button-container {
+        gap: 2px;
+        padding: 3px;
+        border-radius: 7px;
+      }
+
+      .button-container button {
+        gap: 1px;
+        border-radius: 5px;
+        padding: 0;
+      }
+
+      .arrow {
+        font-size: clamp(7px, min(4vw, 18vh), 13px);
+      }
+
+      .emoji {
+        font-size: clamp(8px, min(5vw, 22vh), 15px);
+      }
+
+      .skip-label {
+        font-size: clamp(8px, min(5vw, 22vh), 15px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .button-container button {
+        transition: none;
+      }
+    }
+
+    #qrcode {
+      display: none;
+      width: auto;
+      height: auto;
+      max-width: 90vw;
+      max-height: 90vh;
+      aspect-ratio: 1 / 1;
+      background: #fff;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+</head>
+<body>
+
+  <div
+    class="button-container"
+    id="button-container"
+    role="group"
+    aria-label="Ad feedback and skip controls"
+  >
+    <button type="button" id="sad-button" aria-label="Not interested">
+      <span class="arrow" aria-hidden="true">◀</span>
+      <span class="emoji" aria-hidden="true">😞</span>
+    </button>
+
+    <button
+      type="button"
+      id="skip-button"
+      class="selected"
+      aria-label="Skip advertisement"
+    >
+      <span class="skip-label">Skip</span>
+    </button>
+
+    <button type="button" id="happy-button" aria-label="Interested">
+      <span class="emoji" aria-hidden="true">😊</span>
+      <span class="arrow" aria-hidden="true">▶</span>
+    </button>
+  </div>
+
+  <canvas id="qrcode" aria-label="QR code"></canvas>
+
+  <script>
+    const buttonContainer = document.getElementById('button-container');
+    const qrCodeCanvas = document.getElementById('qrcode');
+
+    const buttons = {
+      sad: document.getElementById('sad-button'),
+      skip: document.getElementById('skip-button'),
+      happy: document.getElementById('happy-button')
+    };
+
+    function sendToHoppr(message) {
+      if (
+        typeof Hoppr !== 'undefined' &&
+        typeof Hoppr.sendMessage === 'function'
+      ) {
+        Hoppr.sendMessage(JSON.stringify(message));
+      } else {
+        console.log('Hoppr unavailable:', message);
+      }
+    }
+
+    function setAttributes(xPosition, yPosition, width, height, gravity) {
+      sendToHoppr({
+        type: 'setAttributes',
+        xPosition,
+        yPosition,
+        width,
+        height,
+        gravity
+      });
+    }
+
+    // iPhone sizing (iPhone 12 mini screen is 375 x 812 points).
+    // Tweak these values if the window is still too big / too small.
+    const IPHONE_LAYOUT = {
+      buttons: { x: 12, y: 24, width: 220, height: 66 }, // TV version: 500 x 150
+      qr:      { x: 12, y: 24, width: 140, height: 140 }, // TV version: 280 x 280
+      gravity: 85 // bottom-right
+    };
+
+    // Initial WebView configuration: small bar, bottom-right,
+    // lifted slightly so it stays clear of the home indicator.
+    window.onload = () => {
+      const b = IPHONE_LAYOUT.buttons;
+      setAttributes(b.x, b.y, b.width, b.height, IPHONE_LAYOUT.gravity);
+    };
+
+    function selectButton(key) {
+      for (const [name, button] of Object.entries(buttons)) {
+        button.classList.toggle('selected', name === key);
+      }
+    }
+
+    function performSkipAction(skipType, delay = 0) {
+      if (buttonContainer.style.display === 'none') return;
+
+      window.setTimeout(() => {
+        if (buttonContainer.style.display !== 'none') {
+          sendToHoppr({
+            type: 'performSkip',
+            skipValue: skipType
+          });
+        }
+      }, delay);
+    }
+
+    // Mouse, touch and TalkBack activation.
+    buttons.sad.addEventListener('click', () => {
+      selectButton('sad');
+      performSkipAction(1, 200);
+    });
+
+    buttons.skip.addEventListener('click', () => {
+      selectButton('skip');
+      performSkipAction(3);
+    });
+
+    buttons.happy.addEventListener('click', () => {
+      selectButton('happy');
+      performSkipAction(5, 200);
+    });
+
+    // Android TV remote controls.
+    // Left = Sad, Enter = Skip, Right = Happy.
+    const remoteActions = {
+      ArrowLeft: {
+        button: 'sad',
+        value: 1,
+        delay: 200
+      },
+      Enter: {
+        button: 'skip',
+        value: 3,
+        delay: 0
+      },
+      ArrowRight: {
+        button: 'happy',
+        value: 5,
+        delay: 200
+      }
+    };
+
+    window.addEventListener('keydown', (event) => {
+      const action = remoteActions[event.key];
+
+      if (!action || buttonContainer.style.display === 'none') {
+        return;
+      }
+
+      event.preventDefault();
+      selectButton(action.button);
+    });
+
+    window.addEventListener('keyup', (event) => {
+      const action = remoteActions[event.key];
+
+      if (!action || buttonContainer.style.display === 'none') {
+        return;
+      }
+
+      event.preventDefault();
+      performSkipAction(action.value, action.delay);
+    });
+
+    function generateQrCodeToWebView(urlToShorten) {
+      sendToHoppr({
+        type: 'generateQrCode',
+        urlToShorten
+      });
+    }
+
+    let qrUrl = null;
+    let qrResizeTimer = null;
+
+    function renderQrCode() {
+      if (
+        !qrUrl ||
+        qrCodeCanvas.style.display !== 'block'
+      ) {
+        return;
+      }
+
+      if (
+        !window.QRCode ||
+        typeof window.QRCode.toCanvas !== 'function'
+      ) {
+        console.error('QR code library could not be loaded.');
+        return;
+      }
+
+      const size = Math.max(
+        1,
+        Math.floor(Math.min(innerWidth, innerHeight) * 0.88)
+      );
+
+      window.QRCode.toCanvas(
+        qrCodeCanvas,
+        qrUrl,
+        {
+          width: size,
+          margin: 2
+        },
+        (error) => {
+          if (error) {
+            console.error('Error generating QR code:', error);
+          }
+        }
+      );
+    }
+
+    // Called by Android after shortening the URL.
+    function generateQrCode(shortenedUrl) {
+      if (!shortenedUrl) {
+        console.error('URL is empty or invalid');
+        return;
+      }
+
+      qrUrl = shortenedUrl;
+
+      buttonContainer.style.display = 'none';
+      qrCodeCanvas.style.display = 'block';
+
+      // Resize the WebView for the QR code.
+      const q = IPHONE_LAYOUT.qr;
+      setAttributes(q.x, q.y, q.width, q.height, IPHONE_LAYOUT.gravity);
+
+      window.setTimeout(renderQrCode, 200);
+    }
+
+    // Handle WebView resizing.
+    window.addEventListener('resize', () => {
+      if (!qrUrl) return;
+
+      window.clearTimeout(qrResizeTimer);
+
+      qrResizeTimer = window.setTimeout(renderQrCode, 80);
+    });
+  </script>
+
+</body>
+</html>
