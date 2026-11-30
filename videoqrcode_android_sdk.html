@@ -23,77 +23,90 @@
             height: auto;
         }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <!-- ES5 build, pinned -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
 </head>
 
 <body>
     <canvas id="qrcode"></canvas>
     <script>
-        const BASE_URL = 'https://test.hoppr.au/qr/v2/';
-        const qrCodeCanvas = document.getElementById("qrcode");
-        const videoPayload = JSON.parse(Hoppr?.getVideoPayload()) || {};
+        // Keep this ES5: Android 7 system WebView is Chrome 53 (no async/await, no optional chaining)
+        var BASE_URL = 'https://test.hoppr.au/qr/v2/';
+        var qrCodeCanvas = document.getElementById("qrcode");
 
-        const clientId = videoPayload.adRequest.clientId;
-        const clickThru = videoPayload.vastFile.clickThrough;
-        const timeoutSec = videoPayload.vastFile.duration;
-
-        console.log("VideoQR params", JSON.stringify({ clientId, clickThru, timeoutSec }));
-
-        let sessionId;
-
-        // Function to call Hoppr's method for setAttributes
-        function setAttributes(xPosition, yPosition, width, height, gravity) {
-            console.log("VideoQR setAttributes", JSON.stringify({ xPosition, yPosition, width, height, gravity }));
-            Hoppr.sendMessage(
-                JSON.stringify({
-                    type: "setAttributes",
-                    xPosition: xPosition,
-                    yPosition: yPosition,
-                    width: width,
-                    height: height,
-                    gravity: gravity
-                })
-            );
+        var videoPayload = {};
+        try {
+            if (window.Hoppr && window.Hoppr.getVideoPayload) {
+                videoPayload = JSON.parse(window.Hoppr.getVideoPayload() || "{}") || {};
+            }
+        } catch (e) {
+            console.error("VideoQR payload error: " + e);
         }
 
-        // Perform skip action with an optional delay
+        var adRequest = videoPayload.adRequest || {};
+        var vastFile = videoPayload.vastFile || {};
+        var clientId = adRequest.clientId || null;
+        var clickThru = vastFile.clickThrough || null;
+        var timeoutSec = vastFile.duration || null;
+
+        console.log("VideoQR params", JSON.stringify({ clientId: clientId, clickThru: clickThru, timeoutSec: timeoutSec }));
+
+        var sessionId = null;
+
+        function sendMessage(message) {
+            if (window.Hoppr && window.Hoppr.sendMessage) {
+                window.Hoppr.sendMessage(JSON.stringify(message));
+            } else {
+                console.log("VideoQR Hoppr.sendMessage is not available");
+            }
+        }
+
+        function setAttributes(xPosition, yPosition, width, height, gravity) {
+            console.log("VideoQR setAttributes", JSON.stringify({ xPosition: xPosition, yPosition: yPosition, width: width, height: height, gravity: gravity }));
+            sendMessage({
+                type: "setAttributes",
+                xPosition: xPosition,
+                yPosition: yPosition,
+                width: width,
+                height: height,
+                gravity: gravity
+            });
+        }
+
         function performSkipAction() {
             console.log("VideoQR performSkipAction");
-            Hoppr.sendMessage(
-                JSON.stringify({
-                    type: "performSkip",
-                    skipValue: 3,
-                })
-            );
+            sendMessage({ type: "performSkip", skipValue: 3 });
         }
 
-        // Create a new QR session on the server and return the sessionId
-        async function createSession() {
+        // Create a new QR session on the server and resolve with the sessionId
+        function createSession() {
             console.log("VideoQR createSession");
-            const response = await fetch(BASE_URL, {
+            return fetch(BASE_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ clientId, clickThru })
+                body: JSON.stringify({ clientId: clientId, clickThru: clickThru })
+            }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error('Failed to create QR session: ' + response.status);
+                }
+                return response.json();
+            }).then(function (data) {
+                console.log("VideoQR createSession response", JSON.stringify(data));
+                return data.sessionId;
             });
-            if (!response.ok) {
-                throw new Error('Failed to create QR session: ' + response.status);
-            }
-            const data = await response.json();
-            console.log("VideoQR createSession response", JSON.stringify(data));
-            return data.sessionId;
         }
 
-        // Long-poll the status endpoint and perform skip action when scanned.
+        // Long-poll the status endpoint and perform skip action when scanned
         function waitForScan() {
-            console.log("VideoQR waitForScan", JSON.stringify({ sessionId }));
+            console.log("VideoQR waitForScan", JSON.stringify({ sessionId: sessionId }));
             if (sessionId == null) {
                 console.warn("VideoQR waitForScan called before sessionId was set, aborting");
                 return;
             }
 
-            const statusUrl = timeoutSec != null
-                ? `${BASE_URL}status/${sessionId}?timeout=${timeoutSec}`
-                : `${BASE_URL}status/${sessionId}`;
+            var statusUrl = timeoutSec != null
+                ? BASE_URL + 'status/' + sessionId + '?timeout=' + timeoutSec
+                : BASE_URL + 'status/' + sessionId;
 
             console.log("VideoQR waitForScan polling", statusUrl);
             fetch(statusUrl)
@@ -105,14 +118,12 @@
                     }
                 })
                 .catch(function (error) {
-                    console.error('VideoQR waitForScan error:', error);
+                    console.error('VideoQR waitForScan error: ' + error);
                 });
         }
 
-        // Function to generate a QR code in html and replace the UI
         function generateQrCode(url) {
             console.log("VideoQR generateQrCode", url);
-            // Set QrCode size and position here
             setAttributes(-30, -30, 280, 280, 85);
 
             if (!url) {
@@ -122,10 +133,10 @@
 
             qrCodeCanvas.style.display = "block";
 
-            setTimeout(() => {
+            setTimeout(function () {
                 QRCode.toCanvas(qrCodeCanvas, url, { width: window.innerWidth * 0.8, height: window.innerHeight * 0.8 }, function (error) {
                     if (error) {
-                        console.error("VideoQR generateQrCode error:", error);
+                        console.error("VideoQR generateQrCode error: " + error);
                     } else {
                         console.log("VideoQR generateQrCode success", url);
                     }
@@ -133,23 +144,27 @@
             }, 200);
         }
 
-        // Call setAttributes immediately when the page loads, then run the QR workflow
-        window.onload = async () => {
+        window.onload = function () {
             console.log("VideoQR onload");
             setAttributes(0, 0, 500, 150, 85);
 
-            try {
-                sessionId = await createSession();
-                const scanUrl = `${BASE_URL}scan/${sessionId}`;
-                console.log("VideoQR scanUrl", scanUrl);
-
-                generateQrCode(scanUrl);
-                waitForScan()
-            } catch (error) {
-                console.error('VideoQR onload error:', error);
+            if (!clientId || !clickThru) {
+                console.error("VideoQR missing clientId or clickThru, no QR");
+                return;
             }
-        };
 
+            createSession()
+                .then(function (id) {
+                    sessionId = id;
+                    var scanUrl = BASE_URL + 'scan/' + sessionId;
+                    console.log("VideoQR scanUrl", scanUrl);
+                    generateQrCode(scanUrl);
+                    waitForScan();
+                })
+                .catch(function (error) {
+                    console.error('VideoQR onload error: ' + error);
+                });
+        };
     </script>
 </body>
 
